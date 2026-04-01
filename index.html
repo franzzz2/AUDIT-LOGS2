@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Audit Logs - Google Sheets Backend</title>
+    <style>
+        :root {
+            --primary: #4facfe;
+            --primary-dark: #00f2fe;
+            --success: #11998e;
+            --success-dark: #38ef7d;
+            --danger: #ff416c;
+            --danger-dark: #ff4b2b;
+            --warning: #f7b733;
+            --dark: #2c3e50;
+            --gray: #7f8c8d;
+            --light-bg: #f8f9ff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--dark);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .tabs {
+            display: flex;
+            background: var(--light-bg);
+            border-bottom: 3px solid #e1e5e9;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 20px;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: var(--gray);
+            position: relative;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            background: white;
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .add-section {
+            padding: 30px;
+            background: var(--light-bg);
+            border-bottom: 1px solid #e1e5e9;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr auto;
+            gap: 20px;
+            align-items: end;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .form-group label {
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--dark);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-group input {
+            padding: 14px 18px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: white;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(79, 172, 254, 0.15);
+        }
+
+        .dropdown-container {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #e1e5e9;
+            border-top: none;
+            border-radius: 0 0 12px 12px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 100;
+        }
+
+        .dropdown-container.show {
+            max-height: 300px;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .dropdown-item {
+            padding: 14px 18px;
+            cursor: pointer;
+            border-bottom: 1px solid #f8f9fa;
+            transition: all 0.2s ease;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .dropdown-item:hover,
+        .dropdown-item.selected {
+            background: linear-gradient(135deg, rgba(79, 172, 254, 0.08), rgba(0, 242, 254, 0.08));
+            color: var(--primary);
+            padding-left: 24px;
+            transform: translateX(4px);
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: white;
+        }
+
+        .add-btn {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            height: 52px;
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+        }
+
+        .add-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(79, 172, 254, 0.4);
+        }
+
+        .add-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .cancel-btn {
+            background: #e1e5e9;
+            color: var(--dark);
+            height: 52px;
+            display: none;
+        }
+
+        .cancel-btn:hover {
+            background: #d1d5d9;
+        }
+
+        .cancel-btn.visible {
+            display: inline-flex;
+        }
+
+        .logs-section, .summary-section {
+            padding: 30px;
+        }
+
+        .logs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
+            min-width: 140px;
+        }
+
+        .stat-card div {
+            font-size: 1.5em;
+            line-height: 1;
+            margin-bottom: 5px;
+        }
+
+        .controls-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: flex-end;
+        }
+
+        .filter-group input {
+            padding: 12px 20px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            width: 350px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .filter-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(79, 172, 254, 0.15);
+        }
+
+        .global-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .global-btn {
+            padding: 10px 16px;
+            font-size: 14px;
+            border-radius: 8px;
+        }
+
+        .btn-copy-all { background: var(--dark); }
+        .btn-export { background: var(--success); }
+        .btn-clear-all { background: var(--danger); }
+
+        .logs, .summary-table-container {
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .logs::-webkit-scrollbar,
+        .summary-table-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .logs::-webkit-scrollbar-track,
+        .summary-table-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .logs::-webkit-scrollbar-thumb,
+        .summary-table-container::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 10px;
+        }
+
+        .log-item {
+            background: white;
+            border: 2px solid #f0f2f5;
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .log-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            border-color: var(--primary);
+        }
+
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .item-name {
+            font-size: 1.4em;
+            font-weight: 700;
+            color: var(--dark);
+        }
+
+        .quantity {
+            background: linear-gradient(135deg, var(--success) 0%, var(--success-dark) 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 1.1em;
+        }
+
+        .log-meta {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9em;
+            color: var(--gray);
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            border-top: 1px solid #f0f2f5;
+            padding-top: 15px;
+        }
+
+        .action-btn {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .edit-btn { 
+            background: var(--primary); 
+            color: white;
+        }
+
+        .delete-btn { 
+            background: #ecf0f1; 
+            color: var(--danger); 
+        }
+
+        .action-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            font-size: 14px;
+        }
+
+        .summary-table th {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 18px 20px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .summary-table td {
+            padding: 18px 20px;
+            border-bottom: 1px solid #f0f2f5;
+        }
+
+        .summary-table tr:hover {
+            background: rgba(79, 172, 254, 0.05);
+        }
+
+        .summary-table .total-qty {
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--success);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--gray);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--dark);
+            color: white;
+            padding: 16px 28px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 1000;
+            font-weight: 600;
+            max-width: 400px;
+            word-wrap: break-word;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .form-grid { 
+                grid-template-columns: 1fr; 
+                gap: 15px;
+            }
+            .logs-header { 
+                flex-direction: column; 
+                align-items: stretch; 
+            }
+            .controls-wrapper { 
+                align-items: stretch; 
+            }
+            .filter-group input {
+                width: 100%;
+            }
+            .global-actions {
+                justify-content: center;
+            }
+            .summary-table { font-size: 13px; }
+            .summary-table th, .summary-table td { 
+                padding: 12px 10px; 
+            }
+            .log-header {
+                flex-direction: column;
+                gap: 10px;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📦 Inventory Audit Logs</h1>
+            <p>Google Sheets Backend • Real-time Sync • Auto Summary</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="logs">📋 Audit Logs</button>
+            <button class="tab-btn" data-tab="summary">📊 Inventory Summary</button>
+        </div>
+
+        <!-- AUDIT LOGS TAB -->
+        <div id="logsTab" class="tab-content active">
+            <div class="add-section">
+                <form id="auditForm" class="form-grid">
+                    <div class="form-group">
+                        <label for="itemName">Item Name</label>
+                        <input type="text" id="itemName" placeholder="e.g., MINI FLASHLIGHT" autocomplete="off">
+                        <div class="dropdown-container" id="dropdownContainer"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="quantity">Quantity</label>
+                        <input type="number" id="quantity" min="1" placeholder="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="date">Date</label>
+                        <input type="date" id="date" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn add-btn" id="submitBtn">➕ Add Log</button>
+                        <button type="button" class="btn cancel-btn" id="cancelBtn">✖ Cancel</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="logs-section">
+                <div class="logs-header">
+                    <div class="stats">
+                        <div class="stat-card">
+                            <div id="totalItems">0</div>
+                            <small>Total Logs</small>
+                        </div>
+                        <div class="stat-card">
+                            <div id="totalQuantity">0</div>
+                            <small>Total Quantity</small>
+                        </div>
+                    </div>
+                    
+                    <div class="controls-wrapper">
+                        <div class="filter-group">
+                            <input type="text" id="searchInput" placeholder="🔍 Search items by name...">
+                        </div>
+                        <div class="global-actions">
+                            <button class="btn global-btn btn-copy-all" onclick="copyAllLogs()">📋 Copy All</button>
+                            <button class="btn global-btn btn-export" onclick="exportCSV()">📥 Export CSV</button>
+                            <button class="btn global-btn btn-clear-all" onclick="clearAllLogs()">🗑️ Clear All</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="logs" id="logsContainer">
+                    <div class="empty-state">
+                        <h3>🚀 Get Started</h3>
+                        <p>Add your first inventory audit log using the form above!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- INVENTORY SUMMARY TAB -->
+        <div id="summaryTab" class="tab-content">
+            <div class="summary-section">
+                <div class="logs-header">
+                    <div class="stats">
+                        <div class="stat-card" style="background: linear-gradient(135deg, var(--success) 0%, var(--success-dark) 100%);">
+                            <div id="uniqueItems">0</div>
+                            <small>Unique Items                        </small>
+                        </div>
+                        <div class="stat-card" style="background: linear-gradient(135deg, var(--warning) 0%, #f39c12 100%);">
+                            <div id="summaryTotalQty">0</div>
+                            <small>Total Stock</small>
+                        </div>
+                    </div>
+                    <div class="controls-wrapper">
+                        <button class="btn global-btn btn-export" onclick="exportSummaryCSV()" style="background: var(--primary);">📥 Export Summary</button>
+                        <button class="btn global-btn" onclick="refreshSummary()" style="background: var(--dark);">🔄 Refresh</button>
+                    </div>
+                </div>
+                
+                <div class="summary-table-container">
+                    <table class="summary-table" id="summaryTable">
+                        <thead>
+                            <tr>
+                                <th>Item Name</th>
+                                <th>Total Quantity</th>
+                                <th>Log Count</th>
+                                <th>Last Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summaryTableBody">
+                            <tr>
+                                <td colspan="4" class="empty-state" style="padding: 60px; text-align: center;">
+                                    <h3>No inventory summary yet</h3>
+                                    <p>Add some audit logs to see the summary here!</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        let auditLogs = [];
+        let inventorySummary = [];
+        let editingLogId = null;
+        let currentTab = 'logs';
+        let dropdownTimeout;
+        let selectedIndex = -1;
+
+        const initialItems = [
+            "MINI FLASHLIGHT", "FLASHLIGHT", "SEAT COVER", "MOTORCYCLE GLOVES",
+            "CAMERA SHUTTER REMOTE", "FULLFACE BLACKLAVA", "MOLDABLE FALSE TEETH",
+            "HANDS FREE FEEDING BOTTLE", "MINI USB FAN", "MAGIC MESH",
+            "HELMET CARGO NET", "PANTY STOCKINGS", "WAIST BAND SHAPER",
+            "SHOE CLEANER", "FLEXIBLE CLIP PHONE HOLDER", "ANTI PULGAS",
+            "RUBBER COATING SPRAY", "NOSE SHAPER", "MOTORCYCLE BOLT CUP"
+        ];
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            setDateToday();
+            initEventListeners();
+            loadData();
+        });
+
+        function setDateToday() {
+            const today = new Date();
+            document.getElementById('date').valueAsDate = today;
+        }
+
+        function initEventListeners() {
+            // Form submission
+            document.getElementById('auditForm').addEventListener('submit', handleFormSubmit);
+            
+            // Search input
+            document.getElementById('searchInput').addEventListener('input', function() {
+                renderLogs(this.value);
+            });
+
+            // Item name input events
+            const itemNameInput = document.getElementById('itemName');
+            itemNameInput.addEventListener('input', handleItemNameInput);
+            itemNameInput.addEventListener('keydown', handleItemNameKeydown);
+
+            // Global click to close dropdown
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.form-group:has(#itemName)')) {
+                    closeDropdown();
+                }
+            });
+        }
+
+        // Google Sheets API calls
+async function callGoogleScript(functionName, parameters = {}) {
+    try {
+        const scriptUrl = 'https://script.google.com/macros/s/AKfycbxzfTL8pwui1zx8NeWXyc8CDHpCyuaP5UPx0GOc50kfG1N5cdBavwMgM6BmYm9r6AxU/exec'; // ← Paste your NEW URL
+        
+        const container = document.querySelector('.container');
+        container.classList.add('loading');
+        
+        // ✅ CORS-SAFE headers for Google Apps Script
+        const response = await fetch(scriptUrl, {
+            method: 'POST',
+            mode: 'cors',  // ✅ Enable CORS
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ 
+                functionName, 
+                parameters 
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const result = await response.json();
+        
+        if (result.success !== false) {
+            return result.data || result;
+        } else {
+            throw new Error(result.error || result.message || 'Unknown error');
+        }
+    } catch (error) {
+        console.error('Google Script Error:', error);
+        showToast('❌ Connection failed: ' + error.message);
+        return { success: false, message: error.message };
+    } finally {
+        document.querySelector('.container').classList.remove('loading');
+    }
+}
+        async function loadData() {
+            showToast('🔄 Loading data...');
+            
+            try {
+                // Load audit logs
+                const logsResult = await callGoogleScript('getAllLogs');
+                if (logsResult.success !== false) {
+                    auditLogs = Array.isArray(logsResult) ? logsResult : [];
+                    renderLogs();
+                    updateStats();
+                }
+
+                // Load inventory summary
+                const summaryResult = await callGoogleScript('getInventorySummary');
+                if (summaryResult.success !== false) {
+                    inventorySummary = Array.isArray(summaryResult) ? summaryResult : [];
+                    renderSummary();
+                    updateSummaryStats();
+                }
+                
+                showToast('✅ Data loaded successfully!');
+            } catch (error) {
+                console.error('Load data error:', error);
+            }
+        }
+
+        // Tab switching
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tab = this.dataset.tab;
+                switchTab(tab);
+            });
+        });
+
+        function switchTab(tab) {
+            currentTab = tab;
+            
+            // Update tab buttons
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+            
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(tab + 'Tab').classList.add('active');
+            
+            if (tab === 'summary') {
+                refreshSummary();
+            }
+        }
+
+        // Form handling
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const itemName = document.getElementById('itemName').value.trim();
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const date = document.getElementById('date').value;
+
+            if (!itemName || !quantity || !date) {
+                showToast('⚠️ Please fill all fields');
+                return;
+            }
+
+            if (quantity < 1) {
+                showToast('⚠️ Quantity must be at least 1');
+                return;
+            }
+
+            const logData = { itemName, quantity, date };
+            if (editingLogId) logData.id = editingLogId;
+
+            const submitBtn = document.getElementById('submitBtn');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '⏳ Saving...';
+
+            const result = await callGoogleScript(editingLogId ? 'updateLog' : 'addLog', logData);
+            
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+            
+            if (result.success) {
+                showToast(result.message || (editingLogId ? '✅ Log updated!' : '✅ Log added!'));
+                resetForm();
+                await loadData();
+            } else {
+                showToast('❌ ' + (result.message || 'Operation failed'));
+            }
+        }
+
+        function resetForm() {
+            editingLogId = null;
+            document.getElementById('itemName').value = '';
+            document.getElementById('quantity').value = '';
+            setDateToday();
+            document.getElementById('submitBtn').innerHTML = '➕ Add Log';
+            document.getElementById('cancelBtn').classList.remove('visible');
+            closeDropdown();
+        }
+
+        function cancelEdit() {
+            resetForm();
+            showToast('❌ Edit cancelled');
+        }
+
+        // Dropdown management
+        function handleItemNameInput(e) {
+            manageDropdown(e.target.value);
+        }
+
+        function handleItemNameKeydown(e) {
+            const dropdownContainer = document.getElementById('dropdownContainer');
+            const dropdownItems = document.querySelectorAll('.dropdown-item');
+            
+            if (!dropdownContainer.classList.contains('show') || dropdownItems.length === 0) return;
+
+            switch(e.key) {
+                case 'ArrowDown':
+                    e.preventDefault();
+                    selectedIndex = Math.min(selectedIndex + 1, dropdownItems.length - 1);
+                    updateDropdownSelection(dropdownItems);
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    selectedIndex = Math.max(selectedIndex - 1, 0);
+                    updateDropdownSelection(dropdownItems);
+                    break;
+                case 'Enter':
+                    if (selectedIndex >= 0) {
+                        e.preventDefault();
+                        selectDropdownItem(dropdownItems[selectedIndex].dataset.item);
+                    }
+                    break;
+                case 'Escape':
+                    closeDropdown();
+                    break;
+            }
+        }
+
+        function manageDropdown(inputValue) {
+            const dropdownContainer = document.getElementById('dropdownContainer');
+            clearTimeout(dropdownTimeout);
+            
+            if (!inputValue || inputValue.length < 1) {
+                closeDropdown();
+                return;
+            }
+
+            const filteredItems = initialItems
+                .filter(item => item.toLowerCase().includes(inputValue.toLowerCase()))
+                .sort((a, b) => {
+                    const aStartsWith = a.toLowerCase().startsWith(inputValue.toLowerCase());
+                    const bStartsWith = b.toLowerCase().startsWith(inputValue.toLowerCase());
+                    return (aStartsWith === bStartsWith ? 0 : aStartsWith ? -1 : 1) || a.localeCompare(b);
+                });
+
+            if (filteredItems.length === 0) {
+                closeDropdown();
+                return;
+            }
+
+            renderDropdown(filteredItems);
+            dropdownTimeout = setTimeout(() => {
+                dropdownContainer.classList.add('show');
+                selectedIndex = -1;
+            }, 50);
+        }
+
+        function renderDropdown(items) {
+            const container = document.getElementById('dropdownContainer');
+            container.innerHTML = items.map((item, index) => `
+                <div class="dropdown-item" data-item="${item}" data-index="${index}">${item}</div>
+            `).join('');
+
+            document.querySelectorAll('.dropdown-item').forEach((itemEl, index) => {
+                itemEl.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    selectDropdownItem(this.dataset.item);
+                });
+                itemEl.addEventListener('mouseenter', function() {
+                    selectedIndex = parseInt(this.dataset.index);
+                    updateDropdownSelection(document.querySelectorAll('.dropdown-item'));
+                });
+            });
+        }
+
+        function selectDropdownItem(itemName) {
+            document.getElementById('itemName').value = itemName;
+            closeDropdown();
+            showToast('✨ Item selected!');
+        }
+
+        function updateDropdownSelection(items) {
+            items.forEach((item, index) => {
+                item.classList.toggle('selected', index === selectedIndex);
+            });
+            if (selectedIndex >= 0) {
+                items[selectedIndex].scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        function closeDropdown() {
+            document.getElementById('dropdownContainer').classList.remove('show');
+            selectedIndex = -1;
+        }
+
+        // Render logs
+        function renderLogs(filter = '') {
+            const container = document.getElementById('logsContainer');
+            const filteredLogs = auditLogs.filter(log => 
+                log.itemName.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filteredLogs.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>${auditLogs.length === 0 ? '🚀 Get Started' : 'No logs found'}</h3>
+                        <p>${auditLogs.length === 0 ? 'Add your first inventory log above!' : 'Try adjusting your search.'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filteredLogs.map(log => `
+                <div class="log-item" data-log-id="${log.id}">
+                    <div class="log-header">
+                        <div class="item-name">${escapeHtml(log.itemName)}</div>
+                        <div class="quantity">Qty: ${log.quantity.toLocaleString()}</div>
+                    </div>
+                    <div class="log-meta">
+                        <span class="log-id">#${log.id.toString().padStart(4, '0')}</span>
+                        <span>📅 ${formatDate(log.date)}</span>
+                        <span>⏱️ ${formatTime(log.timestamp)}</span>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="action-btn edit-btn" onclick="editLog(${log.id})">✏️ Edit</button>
+                        <button class="action-btn delete-btn" onclick="deleteLog(${log.id})">🗑️ Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Log actions
+        async function editLog(logId) {
+            const log = auditLogs.find(l => l.id == logId);
+            if (!log) return showToast('⚠️ Log not found');
+
+            editingLogId = logId;
+            document.getElementById('itemName').value = log.itemName;
+            document.getElementById('quantity').value = log.quantity;
+            document.getElementById('date').value = log.date;
+            
+            document.getElementById('submitBtn').innerHTML = '💾 Update Log';
+            document.getElementById('cancelBtn').classList.add('visible');
+            
+            document.querySelector('.add-section').scrollIntoView({ behavior: 'smooth' });
+            showToast('✏️ Edit mode activated');
+            manageDropdown(log.itemName); // Show dropdown with current item
+        }
+
+        async function deleteLog(logId) {
+            if (!confirm(`Delete log #${logId.toString().padStart(4, '0')}?`)) return;
+            
+            const result = await callGoogleScript('deleteLog', { logId });
+            if (result.success) {
+                showToast('🗑️ Log deleted!');
+                await loadData();
+            } else {
+                showToast('❌ ' + (result.message || 'Delete failed'));
+            }
+        }
+
+        // Summary rendering
+        function renderSummary() {
+            const tbody = document.getElementById('summaryTableBody');
+            if (inventorySummary.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="empty-state" style="padding: 60px; text-align: center;">
+                            <h3>No inventory summary yet</h3>
+                            <p>Add some audit logs to see the summary here!</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = inventorySummary.map(item => `
+                <tr>
+                    <td style="font-weight: 600; color: var(--dark);">${escapeHtml(item.itemName)}</td>
+                    <td class="total-qty">${item.totalQuantity.toLocaleString()}</td>
+                    <td>${item.logCount}</td>
+                    <td>${formatDate(item.lastUpdated)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Stats updates
+        function updateStats() {
+            const totalItems = auditLogs.length;
+            const totalQuantity = auditLogs.reduce((sum, log) => sum + (log.quantity || 0), 0);
+            document.getElementById('totalItems').textContent = totalItems;
+            document.getElementById('totalQuantity').textContent = totalQuantity.toLocaleString();
+        }
+
+        function updateSummaryStats() {
+            const uniqueItems = inventorySummary.length;
+            const totalStock = inventorySummary.reduce((sum, item) => sum + (item.totalQuantity || 0), 0);
+            document.getElementById('uniqueItems').textContent = uniqueItems;
+            document.getElementById('summaryTotalQty').textContent = totalStock.toLocaleString();
+        }
+
+        // Global actions
+        async function copyAllLogs() {
+            if (auditLogs.length === 0) return showToast('⚠️ No logs to copy!');
+            
+            let text = `INVENTORY AUDIT - ${new Date().toLocaleDateString()}\n`;
+            text += `----------------------------------------\n`;
+            auditLogs.forEach(log => {
+                text += `[${formatDate(log.date)} ${formatTime(log.timestamp)}] ${log.quantity}x ${log.itemName}\n`;
+            });
+            text += `----------------------------------------\n`;
+            text += `Total Logs: ${auditLogs.length} | Total Qty: ${auditLogs.reduce((sum, log) => sum + log.quantity, 0).toLocaleString()}`;
+
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast(`📋 Copied ${auditLogs.length} logs!`);
+            } catch {
+                fallbackCopyText(text);
+            }
+        }
+
+        function fallbackCopyText(text) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            showToast('📋 Copied to clipboard!');
+        }
+
+        async function exportCSV() {
+            if (auditLogs.length === 0) return showToast('⚠️ No logs to export!');
+            
+            let csv = "Log ID,Item Name,Quantity,Date,Timestamp\n";
+            auditLogs.forEach(log => {
+                csv += `"${log.id}","${escapeCsv(log.itemName)}",${log.quantity},"${log.date}","${log.timestamp}"\n`;
+            });
+
+            downloadCSV(csv, `inventory_audit_${new Date().toISOString().split('T')[0]}.csv`);
+        }
+
+        async function exportSummaryCSV() {
+            if (inventorySummary.length === 0) return showToast('⚠️ No summary to export!');
+            
+            let csv = "Item Name,Total Quantity,Log Count,Last Updated\n";
+            inventorySummary.forEach(item => {
+                csv += `"${escapeCsv(item.itemName)}",${item.totalQuantity},${item.logCount},"${item.lastUpdated}"\n`;
+            });
+
+            downloadCSV(csv, `inventory_summary_${new Date().toISOString().split('T')[0]}.csv`);
+        }
+
+        function downloadCSV(csvContent, filename) {
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        async function clearAllLogs() {
+            if (auditLogs.length === 0) return showToast('⚠️ No logs to clear!');
+            if (!confirm('⚠️ Delete ALL logs? This cannot be undone!')) return;
+            
+            const result = await callGoogleScript('clearAllLogs');
+            if (result.success) {
+                showToast('🗑️ All logs cleared!');
+                              auditLogs = [];
+                inventorySummary = [];
+                renderLogs();
+                renderSummary();
+                updateStats();
+                updateSummaryStats();
+            } else {
+                showToast('❌ ' + (result.message || 'Clear failed'));
+            }
+        }
+
+        async function refreshSummary() {
+            showToast('🔄 Refreshing summary...');
+            const result = await callGoogleScript('getInventorySummary');
+            if (result.success !== false) {
+                inventorySummary = Array.isArray(result) ? result : [];
+                renderSummary();
+                updateSummaryStats();
+                showToast('✅ Summary refreshed!');
+            }
+        }
+
+        // Utility functions
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        function escapeCsv(text) {
+            return text.replace(/"/g, '""');
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            try {
+                return new Date(dateString + 'T00:00:00').toLocaleDateString('en-US', { 
+                    year: 'numeric', month: 'short', day: 'numeric' 
+                });
+            } catch {
+                return 'Invalid Date';
+            }
+        }
+
+        function formatTime(timestamp) {
+            if (!timestamp) return 'N/A';
+            try {
+                return new Date(timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            } catch {
+                return 'N/A';
+            }
+        }
+
+        // Toast notifications
+        let toastTimeout;
+        function showToast(message, duration = 3000) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, duration);
+        }
+
+        // Auto-save reminder (only if data exists)
+        setInterval(() => {
+            if (auditLogs.length > 0) {
+                // Reduced frequency and non-intrusive
+            }
+        }, 30 * 60 * 1000); // Every 30 minutes
+
+        // PWA-like offline warning
+        window.addEventListener('online', () => {
+            if (navigator.onLine) {
+                loadData();
+                showToast('🌐 Back online!');
+            }
+        });
+
+        window.addEventListener('offline', () => {
+            showToast('⚠️ Offline - Data will sync when back online');
+        });
+
+        // Error boundary for unhandled errors
+        window.addEventListener('error', (e) => {
+            console.error('Global error:', e.error);
+            showToast('⚠️ An error occurred. Check console for details.');
+        });
+    </script>
+</body>
+</html>
