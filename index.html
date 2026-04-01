@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hold Sticker Logs </title>
+    <title>Hold Sticker Logs</title>
     <style>
         :root {
             --primary: #4facfe;
@@ -513,12 +513,11 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>📦 Inventory Audit Logs</h1>
-            <p>Google Sheets Backend • Real-time Sync • Auto Summary</p>
+            <h1>📄 Hold Sticker Logs</h1>
         </div>
 
         <div class="tabs">
-            <button class="tab-btn active" data-tab="logs">📋 Audit Logs</button>
+            <button class="tab-btn active" data-tab="logs">📋 Hold Logs</button>
             <button class="tab-btn" data-tab="summary">📊 Inventory Summary</button>
         </div>
 
@@ -541,7 +540,7 @@
                     </div>
                     <div class="form-actions">
                         <button type="submit" class="btn add-btn" id="submitBtn">➕ Add Log</button>
-                        <button type="button" class="btn cancel-btn" id="cancelBtn">✖ Cancel</button>
+                       <button type="button" class="btn cancel-btn" id="cancelBtn" onclick="cancelEdit()">✖ Cancel</button>
                     </div>
                 </form>
             </div>
@@ -565,7 +564,7 @@
                         </div>
                         <div class="global-actions">
                             <button class="btn global-btn btn-copy-all" onclick="copyAllLogs()">📋 Copy All</button>
-                            <button class="btn global-btn btn-export" onclick="exportCSV()">📥 Export CSV</button>
+<button class="btn global-btn" onclick="loadData()" style="background: var(--primary);">🔄 Refresh Logs</button>
                             <button class="btn global-btn btn-clear-all" onclick="clearAllLogs()">🗑️ Clear All</button>
                         </div>
                     </div>
@@ -595,7 +594,6 @@
                         </div>
                     </div>
                     <div class="controls-wrapper">
-                        <button class="btn global-btn btn-export" onclick="exportSummaryCSV()" style="background: var(--primary);">📥 Export Summary</button>
                         <button class="btn global-btn" onclick="refreshSummary()" style="background: var(--dark);">🔄 Refresh</button>
                     </div>
                 </div>
@@ -805,7 +803,7 @@ async function callGoogleScript(functionName, parameters = {}) {
                 resetForm();
                 await loadData();
             } else {
-                showToast('❌ ' + (result.message || 'Operation failed'));
+                showToast('✅ ' + (result.message || 'Operation failed'));
             }
         }
 
@@ -820,9 +818,14 @@ async function callGoogleScript(functionName, parameters = {}) {
         }
 
         function cancelEdit() {
-            resetForm();
-            showToast('❌ Edit cancelled');
-        }
+    resetForm();
+    editingLogId = null;
+
+    // Scroll back to top (optional but nice)
+    document.querySelector('.container').scrollIntoView({ behavior: 'smooth' });
+
+    showToast('↩️ Back to Add Mode');
+}
 
         // Dropdown management
         function handleItemNameInput(e) {
@@ -987,7 +990,7 @@ async function callGoogleScript(functionName, parameters = {}) {
                 showToast('🗑️ Log deleted!');
                 await loadData();
             } else {
-                showToast('❌ ' + (result.message || 'Delete failed'));
+                showToast('✅ ' + (result.message || 'Delete failed'));
             }
         }
 
