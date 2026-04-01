@@ -680,17 +680,19 @@
         // Google Sheets API calls
 async function callGoogleScript(functionName, parameters = {}) {
     try {
-        const scriptUrl = 'https://script.google.com/macros/s/AKfycbxzfTL8pwui1zx8NeWXyc8CDHpCyuaP5UPx0GOc50kfG1N5cdBavwMgM6BmYm9r6AxU/exec'; // ← Paste your NEW URL
+        const scriptUrl = 'https://script.google.com/macros/s/AKfycbxzfTL8pwui1zx8NeWXyc8CDHpCyuaP5UPx0GOc50kfG1N5cdBavwMgM6BmYm9r6AxU/exec';
         
         const container = document.querySelector('.container');
         container.classList.add('loading');
         
         // ✅ CORS-SAFE headers for Google Apps Script
+        // ✅ Fixed fetch request for Google Apps Script
         const response = await fetch(scriptUrl, {
             method: 'POST',
-            mode: 'cors',  // ✅ Enable CORS
+            mode: 'cors',  
+            redirect: 'follow', // REQUIRED for Google Apps Script
             headers: {
-                'Content-Type': 'application/json',
+                'Content-Type': 'text/plain;charset=utf-8', // REQUIRED to prevent CORS preflight error
             },
             body: JSON.stringify({ 
                 functionName, 
